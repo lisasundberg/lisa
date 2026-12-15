@@ -51,6 +51,10 @@
 	});
 
 	onNavigate((navigation) => {
+		// Lenis ignores native scrolls while it is easing, so a glide still running when a link is
+		// clicked would drag the new page back towards the old position after SvelteKit resets it.
+		lenis?.stop();
+
 		if (!document.startViewTransition) return;
 
 		return new Promise((resolve) => {
@@ -64,6 +68,9 @@
 	});
 
 	afterNavigate(() => {
+		// SvelteKit has scrolled by now (top, hash or restored position); start() resyncs Lenis to it.
+		lenis?.start();
+
 		if (typeof document !== 'undefined' && document.body.classList.contains(INVERTED_CLASSNAME)) {
 			document.body.classList.remove(INVERTED_CLASSNAME);
 		}
