@@ -98,7 +98,9 @@
 	onNavigate((navigation) => {
 		// Lenis ignores native scrolls while it is easing, so a glide still running when a link is
 		// clicked would drag the new page back towards the old position after SvelteKit resets it.
-		lenis?.stop();
+		// An immediate scroll to where we already are cancels the glide. Not lenis.stop(): that sets
+		// overflow: hidden on <html>, which hides the scrollbar and shifts the layout sideways.
+		lenis?.scrollTo(window.scrollY, { immediate: true, force: true });
 
 		if (!document.startViewTransition) {
 			pageRevealFinished.set(true);
@@ -116,8 +118,9 @@
 	});
 
 	afterNavigate(({ type, to }) => {
-		// SvelteKit has scrolled by now (top, hash or restored position); start() resyncs Lenis to it.
-		lenis?.start();
+		// SvelteKit has scrolled by now (top, hash or restored position). Lenis can miss that native
+		// scroll right after the scrollTo above, so resync it to the new page and position.
+		lenis?.resize();
 
 		if (typeof document !== 'undefined' && document.body.classList.contains(INVERTED_CLASSNAME)) {
 			document.body.classList.remove(INVERTED_CLASSNAME);
