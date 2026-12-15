@@ -73,12 +73,18 @@
 	function onMouseEnter(image: Picture) {
 		activeImage = image;
 		imageVisible = true;
-		gsap.to(imageEl, { opacity: 1, scale: 1, duration: 0.35, ease: 'power3.out' });
+		gsap.to(imageEl, {
+			opacity: 1,
+			scale: 1,
+			duration: 0.35,
+			ease: 'power3.out',
+			overwrite: 'auto'
+		});
 	}
 
 	function onMouseLeave() {
 		imageVisible = false;
-		gsap.to(imageEl, { opacity: 0, duration: 0.3, ease: 'power2.in' });
+		gsap.to(imageEl, { opacity: 0, duration: 0.3, ease: 'power2.in', overwrite: 'auto' });
 	}
 
 	// Keep the image in step with what scrolls under a resting mouse
