@@ -113,10 +113,16 @@
 	<div class="mask">
 		<h2 class="title label" bind:this={titleEl}>Selected projects</h2>
 	</div>
-	<div class="cases" role="region" bind:this={casesEl} onmouseleave={onMouseLeave}>
+	<div class="cases" bind:this={casesEl}>
 		{#each featuredWork as { heading, label, link, image }, i (link)}
 			<div class="featured-item" data-featured-index={i}>
-				<Featured {heading} {label} {link} onmouseenter={() => onMouseEnter(image)} />
+				<Featured
+					{heading}
+					{label}
+					{link}
+					onmouseenter={() => onMouseEnter(image)}
+					onmouseleave={onMouseLeave}
+				/>
 			</div>
 		{/each}
 		<span class="cases-line" aria-hidden="true"></span>
