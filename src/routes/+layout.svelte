@@ -62,7 +62,11 @@
 	}
 
 	onMount(() => {
-		document.fonts.ready.then(() => pageReady.set(true));
+		document.fonts.ready.then(() => {
+			pageReady.set(true);
+			// Only the home page has a reveal (in Hero) that ends by setting this; other pages are done here.
+			if (data.pathname !== '/') pageRevealFinished.set(true);
+		});
 
 		lenis = new Lenis();
 		gsap.registerPlugin(ScrollTrigger);
@@ -87,7 +91,10 @@
 		// clicked would drag the new page back towards the old position after SvelteKit resets it.
 		lenis?.stop();
 
-		if (!document.startViewTransition) return;
+		if (!document.startViewTransition) {
+			pageRevealFinished.set(true);
+			return;
+		}
 
 		return new Promise((resolve) => {
 			document.startViewTransition(async () => {
