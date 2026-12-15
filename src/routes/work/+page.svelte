@@ -6,6 +6,7 @@
 	import { pageReady } from '$lib/stores/app';
 	import { prefersReducedMotion } from '$lib/stores/motion';
 	import { pointerFollow } from '$lib/actions/pointerFollow';
+	import { elementUnderPointer, type PointerPosition } from '$lib/pointer';
 	import { featuredWork } from '$lib/data/featured-work';
 	import { experiences } from '$lib/data/experiences';
 
@@ -16,7 +17,8 @@
 	let casesEl: HTMLElement = $state()!;
 	let archiveEl: HTMLElement = $state()!;
 	let imageEl: HTMLElement | null = $state(null);
-	let activeImage: Picture | null = $state(null);
+	// Raw so it stays the same object as in featuredWork and can be compared to it
+	let activeImage: Picture | null = $state.raw(null);
 
 	$effect(() => {
 		if (!$pageReady || $prefersReducedMotion) return;
@@ -66,17 +68,60 @@
 		return () => ctx?.revert();
 	});
 
+	let imageVisible = false;
+
 	function onMouseEnter(image: Picture) {
 		activeImage = image;
-		gsap.to(imageEl, { opacity: 1, scale: 1, duration: 0.35, ease: 'power3.out' });
+		imageVisible = true;
+		gsap.to(imageEl, {
+			opacity: 1,
+			scale: 1,
+			duration: 0.35,
+			ease: 'power3.out',
+			overwrite: 'auto'
+		});
 	}
 
 	function onMouseLeave() {
-		gsap.to(imageEl, { opacity: 0, duration: 0.3, ease: 'power2.in' });
+		imageVisible = false;
+		gsap.to(imageEl, { opacity: 0, duration: 0.3, ease: 'power2.in', overwrite: 'auto' });
 	}
 
-	function computeCursorImageFollow(event: PointerEvent) {
-		return { x: event.clientX + 20, y: event.clientY - 30 };
+	// Keyboard focus has no pointer to follow, so the image is placed by the focused link instead.
+	// A mouse click also focuses the link, but then the image should stay with the pointer.
+	function onFocus(event: FocusEvent, image: Picture) {
+		const link = event.currentTarget as HTMLElement;
+		if (!link.matches(':focus-visible')) return;
+
+		const rect = link.getBoundingClientRect();
+		gsap.set(
+			imageEl,
+			computeCursorImageFollow({ clientX: rect.left + rect.width / 2, clientY: rect.top })
+		);
+		onMouseEnter(image);
+	}
+
+	// Keep the image in step with what scrolls under a resting mouse
+	$effect(() => {
+		const sync = () => {
+			if (document.activeElement?.matches('[data-featured-index] a:focus-visible')) return;
+
+			const item = elementUnderPointer('[data-featured-index]');
+
+			if (item) {
+				const { image } = featuredWork[Number(item.dataset.featuredIndex)];
+				if (!imageVisible || image !== activeImage) onMouseEnter(image);
+			} else if (imageVisible) {
+				onMouseLeave();
+			}
+		};
+
+		window.addEventListener('scroll', sync, { passive: true });
+		return () => window.removeEventListener('scroll', sync);
+	});
+
+	function computeCursorImageFollow(pointer: PointerPosition) {
+		return { x: pointer.clientX + 20, y: pointer.clientY - 30 };
 	}
 </script>
 
@@ -84,10 +129,18 @@
 	<div class="mask">
 		<h2 class="title label" bind:this={titleEl}>Selected projects</h2>
 	</div>
-	<div class="cases" role="region" bind:this={casesEl} onmouseleave={onMouseLeave}>
-		{#each featuredWork as { heading, label, link, image } (link)}
-			<div class="featured-item">
-				<Featured {heading} {label} {link} onmouseenter={() => onMouseEnter(image)} />
+	<div class="cases" bind:this={casesEl}>
+		{#each featuredWork as { heading, label, link, image }, i (link)}
+			<div class="featured-item" data-featured-index={i}>
+				<Featured
+					{heading}
+					{label}
+					{link}
+					onmouseenter={() => onMouseEnter(image)}
+					onmouseleave={onMouseLeave}
+					onfocus={(event) => onFocus(event, image)}
+					onblur={onMouseLeave}
+				/>
 			</div>
 		{/each}
 		<span class="cases-line" aria-hidden="true"></span>
@@ -95,7 +148,7 @@
 			class="cursor-image"
 			bind:this={imageEl}
 			use:pointerFollow={{
-				zone: casesEl,
+				zone: 'parent',
 				duration: 0.55,
 				ease: 'power2.out',
 				compute: computeCursorImageFollow
