@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { onNavigate, afterNavigate } from '$app/navigation';
+	import { beforeNavigate, onNavigate, afterNavigate } from '$app/navigation';
 
 	import { gsap } from 'gsap';
 	import ScrollTrigger from 'gsap/ScrollTrigger';
@@ -33,6 +33,34 @@
 
 	let lenis: Lenis;
 
+	// Where each page was scrolled to when it was left, for back/forward. SvelteKit restores this
+	// too, but the browser clamps it when the page isn't full height yet at that moment.
+	const savedScroll = new Map<string, number>();
+	let restoreId = 0;
+
+	async function restoreScroll(target: number, id: number) {
+		const apply = () => {
+			if (id === restoreId && Math.abs(window.scrollY - target) > 1) {
+				lenis?.scrollTo(target, { immediate: true, force: true });
+			}
+		};
+
+		apply();
+		const settled = window.scrollY;
+
+		const pending = Array.from(document.querySelectorAll<HTMLImageElement>('main img'))
+			.filter((img) => !img.complete)
+			.map((img) => img.decode().catch(() => {}));
+		if (pending.length === 0) return;
+
+		await Promise.all(pending);
+
+		// Leave it alone if the visitor has scrolled in the meantime
+		if (id !== restoreId || window.scrollY !== settled) return;
+		ScrollTrigger.refresh();
+		apply();
+	}
+
 	onMount(() => {
 		document.fonts.ready.then(() => pageReady.set(true));
 
@@ -48,6 +76,10 @@
 		gsap.ticker.lagSmoothing(0);
 
 		ScrollTrigger.addEventListener('refresh', () => lenis.resize());
+	});
+
+	beforeNavigate(({ from }) => {
+		if (from) savedScroll.set(from.url.href, window.scrollY);
 	});
 
 	onNavigate((navigation) => {
@@ -67,7 +99,7 @@
 		});
 	});
 
-	afterNavigate(() => {
+	afterNavigate(({ type, to }) => {
 		// SvelteKit has scrolled by now (top, hash or restored position); start() resyncs Lenis to it.
 		lenis?.start();
 
@@ -75,7 +107,13 @@
 			document.body.classList.remove(INVERTED_CLASSNAME);
 		}
 
-		requestAnimationFrame(() => ScrollTrigger.refresh());
+		const id = ++restoreId;
+		const target = type === 'popstate' && to ? savedScroll.get(to.url.href) : undefined;
+
+		requestAnimationFrame(() => {
+			ScrollTrigger.refresh();
+			if (target !== undefined) restoreScroll(target, id);
+		});
 	});
 </script>
 
