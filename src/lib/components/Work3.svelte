@@ -4,7 +4,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import Arrow from '$lib/components/Arrow.svelte';
 	import { pointerFollow } from '$lib/actions/pointerFollow';
-	import type { PointerPosition } from '$lib/pointer';
+	import { elementUnderPointer, type PointerPosition } from '$lib/pointer';
 	import { workCases as cases } from '$lib/data/work-cases';
 
 	let activeIndex: number | null = $state(null);
@@ -28,6 +28,19 @@
 		gsap.set(imagesEl, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
 		activeIndex = index;
 	}
+
+	// Keep the hovered case in step with what scrolls under a resting mouse
+	$effect(() => {
+		const sync = () => {
+			if (document.activeElement?.matches('[data-work-item]:focus-visible')) return;
+
+			const item = elementUnderPointer('[data-work-item]');
+			activeIndex = item ? Number(item.dataset.workItem) : null;
+		};
+
+		window.addEventListener('scroll', sync, { passive: true });
+		return () => window.removeEventListener('scroll', sync);
+	});
 
 	function computeImagesFollow(pointer: PointerPosition) {
 		return { x: pointer.clientX, y: pointer.clientY };

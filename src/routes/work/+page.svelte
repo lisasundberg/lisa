@@ -6,7 +6,7 @@
 	import { pageReady } from '$lib/stores/app';
 	import { prefersReducedMotion } from '$lib/stores/motion';
 	import { pointerFollow } from '$lib/actions/pointerFollow';
-	import type { PointerPosition } from '$lib/pointer';
+	import { elementUnderPointer, type PointerPosition } from '$lib/pointer';
 	import { featuredWork } from '$lib/data/featured-work';
 	import { experiences } from '$lib/data/experiences';
 
@@ -17,7 +17,8 @@
 	let casesEl: HTMLElement = $state()!;
 	let archiveEl: HTMLElement = $state()!;
 	let imageEl: HTMLElement | null = $state(null);
-	let activeImage: Picture | null = $state(null);
+	// Raw so it stays the same object as in featuredWork and can be compared to it
+	let activeImage: Picture | null = $state.raw(null);
 
 	$effect(() => {
 		if (!$pageReady || $prefersReducedMotion) return;
@@ -67,14 +68,35 @@
 		return () => ctx?.revert();
 	});
 
+	let imageVisible = false;
+
 	function onMouseEnter(image: Picture) {
 		activeImage = image;
+		imageVisible = true;
 		gsap.to(imageEl, { opacity: 1, scale: 1, duration: 0.35, ease: 'power3.out' });
 	}
 
 	function onMouseLeave() {
+		imageVisible = false;
 		gsap.to(imageEl, { opacity: 0, duration: 0.3, ease: 'power2.in' });
 	}
+
+	// Keep the image in step with what scrolls under a resting mouse
+	$effect(() => {
+		const sync = () => {
+			const item = elementUnderPointer('[data-featured-index]');
+
+			if (item) {
+				const { image } = featuredWork[Number(item.dataset.featuredIndex)];
+				if (!imageVisible || image !== activeImage) onMouseEnter(image);
+			} else if (imageVisible) {
+				onMouseLeave();
+			}
+		};
+
+		window.addEventListener('scroll', sync, { passive: true });
+		return () => window.removeEventListener('scroll', sync);
+	});
 
 	function computeCursorImageFollow(pointer: PointerPosition) {
 		return { x: pointer.clientX + 20, y: pointer.clientY - 30 };
@@ -86,8 +108,8 @@
 		<h2 class="title label" bind:this={titleEl}>Selected projects</h2>
 	</div>
 	<div class="cases" role="region" bind:this={casesEl} onmouseleave={onMouseLeave}>
-		{#each featuredWork as { heading, label, link, image } (link)}
-			<div class="featured-item">
+		{#each featuredWork as { heading, label, link, image }, i (link)}
+			<div class="featured-item" data-featured-index={i}>
 				<Featured {heading} {label} {link} onmouseenter={() => onMouseEnter(image)} />
 			</div>
 		{/each}
