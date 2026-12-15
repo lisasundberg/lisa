@@ -2,6 +2,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import Arrow from '$lib/components/Arrow.svelte';
 	import { pointerFollow } from '$lib/actions/pointerFollow';
+	import type { PointerPosition } from '$lib/pointer';
 	import { workCases as cases } from '$lib/data/work-cases';
 
 	let activeIndex: number | null = $state(null);
@@ -14,8 +15,8 @@
 		activeIndex = null;
 	}
 
-	function computeImagesFollow(event: PointerEvent) {
-		return { x: event.clientX, y: event.clientY };
+	function computeImagesFollow(pointer: PointerPosition) {
+		return { x: pointer.clientX, y: pointer.clientY };
 	}
 </script>
 

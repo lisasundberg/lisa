@@ -3,6 +3,7 @@ import { get } from 'svelte/store';
 import type { Action } from 'svelte/action';
 
 import { prefersReducedMotion } from '$lib/stores/motion';
+import { lastPointer, type PointerPosition } from '$lib/pointer';
 
 export interface PointerFollowOptions {
 	/**
@@ -13,8 +14,8 @@ export interface PointerFollowOptions {
 	 * before `bind:this` is assigned, so that element would still be undefined here.
 	 */
 	zone?: HTMLElement | 'window' | 'parent';
-	/** Compute the tween target from the pointer event and the zone's bounding rect (undefined when zone is 'window'). */
-	compute: (event: PointerEvent, rect: DOMRect | undefined) => { x: number; y: number };
+	/** Compute the tween target from the pointer position and the zone's bounding rect (undefined when zone is 'window'). */
+	compute: (pointer: PointerPosition, rect: DOMRect | undefined) => { x: number; y: number };
 	duration?: number;
 	ease?: string;
 	/** Ease x/y back to 0 when the pointer leaves the zone. */
@@ -37,39 +38,70 @@ export const pointerFollow: Action<HTMLElement, PointerFollowOptions> = (node, o
 	const xTo = gsap.quickTo(node, 'x', tweenVars);
 	const yTo = gsap.quickTo(node, 'y', tweenVars);
 
+	const getRect = () => (zone instanceof HTMLElement ? zone.getBoundingClientRect() : undefined);
+
+	// Whether the node has been put under the pointer since it last entered the zone. Until then
+	// it is snapped rather than tweened, so it never visibly travels in from its last (or default)
+	// position across the screen. A window zone starts placed: its default spot is deliberate.
+	let placed = zone === window;
+
+	const place = (pointer: PointerPosition) => {
+		gsap.set(node, options.compute(pointer, getRect()));
+		placed = true;
+	};
+
+	// The pointer can enter or leave the zone without pointer events: it may already rest inside
+	// when the node mounts (e.g. after navigating back), or the page can scroll the zone under it.
+	const syncPlacement = () => {
+		const pointer = lastPointer();
+		const rect = getRect();
+		if (!pointer || !rect) return;
+
+		const inside =
+			pointer.clientX >= rect.left &&
+			pointer.clientX <= rect.right &&
+			pointer.clientY >= rect.top &&
+			pointer.clientY <= rect.bottom;
+
+		if (!inside) placed = false;
+		else if (!placed) place(pointer);
+	};
+
+	if (!placed) syncPlacement();
+
 	const handlePointerMove = (event: Event) => {
-		const rect = zone instanceof HTMLElement ? zone.getBoundingClientRect() : undefined;
-		const { x, y } = options.compute(event as PointerEvent, rect);
+		if (!placed) {
+			place(event as PointerEvent);
+			return;
+		}
+
+		const { x, y } = options.compute(event as PointerEvent, getRect());
 		xTo(x);
 		yTo(y);
 	};
 
-	// Snap straight to the pointer on entry so the follower doesn't visibly travel from its
-	// last (or default) position across the screen — only in-zone movement should tween.
-	const handlePointerEnter = (event: Event) => {
-		const rect = zone instanceof HTMLElement ? zone.getBoundingClientRect() : undefined;
-		const { x, y } = options.compute(event as PointerEvent, rect);
-		gsap.set(node, { x, y });
-	};
+	const handlePointerEnter = (event: Event) => place(event as PointerEvent);
 
 	const handlePointerLeave = () => {
-		xTo(0);
-		yTo(0);
+		if (zone !== window) placed = false;
+
+		if (options.resetOnLeave) {
+			xTo(0);
+			yTo(0);
+		}
 	};
 
 	zone.addEventListener('pointerenter', handlePointerEnter);
 	zone.addEventListener('pointermove', handlePointerMove);
-	if (options.resetOnLeave) {
-		zone.addEventListener('pointerleave', handlePointerLeave);
-	}
+	zone.addEventListener('pointerleave', handlePointerLeave);
+	if (zone !== window) window.addEventListener('scroll', syncPlacement, { passive: true });
 
 	return {
 		destroy() {
 			zone.removeEventListener('pointerenter', handlePointerEnter);
 			zone.removeEventListener('pointermove', handlePointerMove);
-			if (options.resetOnLeave) {
-				zone.removeEventListener('pointerleave', handlePointerLeave);
-			}
+			zone.removeEventListener('pointerleave', handlePointerLeave);
+			window.removeEventListener('scroll', syncPlacement);
 		}
 	};
 };

@@ -6,6 +6,7 @@
 	import { pageReady } from '$lib/stores/app';
 	import { prefersReducedMotion } from '$lib/stores/motion';
 	import { pointerFollow } from '$lib/actions/pointerFollow';
+	import type { PointerPosition } from '$lib/pointer';
 	import { featuredWork } from '$lib/data/featured-work';
 	import { experiences } from '$lib/data/experiences';
 
@@ -75,8 +76,8 @@
 		gsap.to(imageEl, { opacity: 0, duration: 0.3, ease: 'power2.in' });
 	}
 
-	function computeCursorImageFollow(event: PointerEvent) {
-		return { x: event.clientX + 20, y: event.clientY - 30 };
+	function computeCursorImageFollow(pointer: PointerPosition) {
+		return { x: pointer.clientX + 20, y: pointer.clientY - 30 };
 	}
 </script>
 
