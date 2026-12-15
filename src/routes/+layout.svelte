@@ -150,7 +150,7 @@
 			translate 0.6s var(--ease-in-out-cubic);
 		view-transition-name: header;
 
-		:global(.loading) {
+		:global(.loading) & {
 			opacity: 0;
 			translate: 0 -0.5em;
 		}
