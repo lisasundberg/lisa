@@ -5,14 +5,16 @@
 		link: string;
 		onmouseenter?: () => void;
 		onmouseleave?: () => void;
+		onfocus?: (event: FocusEvent) => void;
+		onblur?: () => void;
 	}
 
-	let { heading, label, link, onmouseenter, onmouseleave }: Props = $props();
+	let { heading, label, link, onmouseenter, onmouseleave, onfocus, onblur }: Props = $props();
 </script>
 
 <article class="featured">
 	<span class="line" aria-hidden="true"></span>
-	<a href={link} class="-plain link" {onmouseenter} {onmouseleave}>
+	<a href={link} class="-plain link" {onmouseenter} {onmouseleave} {onfocus} {onblur}>
 		<div class="mask -heading">
 			<h3 class="heading h2">{heading}</h3>
 		</div>

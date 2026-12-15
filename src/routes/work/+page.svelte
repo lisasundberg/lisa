@@ -87,9 +87,25 @@
 		gsap.to(imageEl, { opacity: 0, duration: 0.3, ease: 'power2.in', overwrite: 'auto' });
 	}
 
+	// Keyboard focus has no pointer to follow, so the image is placed by the focused link instead.
+	// A mouse click also focuses the link, but then the image should stay with the pointer.
+	function onFocus(event: FocusEvent, image: Picture) {
+		const link = event.currentTarget as HTMLElement;
+		if (!link.matches(':focus-visible')) return;
+
+		const rect = link.getBoundingClientRect();
+		gsap.set(
+			imageEl,
+			computeCursorImageFollow({ clientX: rect.left + rect.width / 2, clientY: rect.top })
+		);
+		onMouseEnter(image);
+	}
+
 	// Keep the image in step with what scrolls under a resting mouse
 	$effect(() => {
 		const sync = () => {
+			if (document.activeElement?.matches('[data-featured-index] a:focus-visible')) return;
+
 			const item = elementUnderPointer('[data-featured-index]');
 
 			if (item) {
@@ -122,6 +138,8 @@
 					{link}
 					onmouseenter={() => onMouseEnter(image)}
 					onmouseleave={onMouseLeave}
+					onfocus={(event) => onFocus(event, image)}
+					onblur={onMouseLeave}
 				/>
 			</div>
 		{/each}
