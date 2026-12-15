@@ -71,15 +71,24 @@
 		lenis = new Lenis();
 		gsap.registerPlugin(ScrollTrigger);
 
-		lenis.on('scroll', ScrollTrigger.update);
+		const offScroll = lenis.on('scroll', ScrollTrigger.update);
 
-		gsap.ticker.add((time: number) => {
-			lenis.raf(time * 1000);
-		});
+		const tick = (time: number) => lenis.raf(time * 1000);
+		gsap.ticker.add(tick);
 
 		gsap.ticker.lagSmoothing(0);
 
-		ScrollTrigger.addEventListener('refresh', () => lenis.resize());
+		const resize = () => lenis.resize();
+		ScrollTrigger.addEventListener('refresh', resize);
+
+		// Only runs when the layout itself is torn down, e.g. on hot reload in dev, so a reloaded
+		// layout doesn't end up with a second Lenis instance and ticker callback.
+		return () => {
+			ScrollTrigger.removeEventListener('refresh', resize);
+			gsap.ticker.remove(tick);
+			offScroll();
+			lenis.destroy();
+		};
 	});
 
 	beforeNavigate(({ from }) => {
