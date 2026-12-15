@@ -95,7 +95,7 @@
 			class="cursor-image"
 			bind:this={imageEl}
 			use:pointerFollow={{
-				zone: casesEl,
+				zone: 'parent',
 				duration: 0.55,
 				ease: 'power2.out',
 				compute: computeCursorImageFollow

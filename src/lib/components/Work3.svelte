@@ -5,7 +5,6 @@
 	import { workCases as cases } from '$lib/data/work-cases';
 
 	let activeIndex: number | null = $state(null);
-	let sectionEl: HTMLElement = $state()!;
 
 	function handleMouseEnter(index: number) {
 		activeIndex = index;
@@ -20,12 +19,12 @@
 	}
 </script>
 
-<section class="work" class:hovered={activeIndex !== null} bind:this={sectionEl}>
+<section class="work" class:hovered={activeIndex !== null}>
 	<div
 		class="images"
 		data-work-images
 		use:pointerFollow={{
-			zone: sectionEl,
+			zone: 'parent',
 			duration: 0.55,
 			ease: 'power2.out',
 			compute: computeImagesFollow
