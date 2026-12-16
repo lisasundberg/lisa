@@ -1,11 +1,14 @@
 <script lang="ts">
+	import { gsap } from 'gsap';
+
 	import Button from '$lib/components/Button.svelte';
 	import Arrow from '$lib/components/Arrow.svelte';
 	import { pointerFollow } from '$lib/actions/pointerFollow';
+	import { elementUnderPointer, type PointerPosition } from '$lib/pointer';
 	import { workCases as cases } from '$lib/data/work-cases';
 
 	let activeIndex: number | null = $state(null);
-	let sectionEl: HTMLElement = $state()!;
+	let imagesEl: HTMLElement;
 
 	function handleMouseEnter(index: number) {
 		activeIndex = index;
@@ -15,17 +18,42 @@
 		activeIndex = null;
 	}
 
-	function computeImagesFollow(event: PointerEvent) {
-		return { x: event.clientX, y: event.clientY };
+	// Keyboard focus has no pointer to follow, so the image is centred on the focused link instead.
+	// A mouse click also focuses the link, but then the image should stay with the pointer.
+	function handleFocus(event: FocusEvent, index: number) {
+		const link = event.currentTarget as HTMLElement;
+		if (!link.matches(':focus-visible')) return;
+
+		const rect = link.getBoundingClientRect();
+		gsap.set(imagesEl, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+		activeIndex = index;
+	}
+
+	// Keep the hovered case in step with what scrolls under a resting mouse
+	$effect(() => {
+		const sync = () => {
+			if (document.activeElement?.matches('[data-work-item]:focus-visible')) return;
+
+			const item = elementUnderPointer('[data-work-item]');
+			activeIndex = item ? Number(item.dataset.workItem) : null;
+		};
+
+		window.addEventListener('scroll', sync, { passive: true });
+		return () => window.removeEventListener('scroll', sync);
+	});
+
+	function computeImagesFollow(pointer: PointerPosition) {
+		return { x: pointer.clientX, y: pointer.clientY };
 	}
 </script>
 
-<section class="work" class:hovered={activeIndex !== null} bind:this={sectionEl}>
+<section class="work" class:hovered={activeIndex !== null}>
 	<div
 		class="images"
+		bind:this={imagesEl}
 		data-work-images
 		use:pointerFollow={{
-			zone: sectionEl,
+			zone: 'parent',
 			duration: 0.55,
 			ease: 'power2.out',
 			compute: computeImagesFollow
@@ -54,9 +82,9 @@
 						href={`/work/${slug}`}
 						class:active={activeIndex === i}
 						onmouseenter={() => handleMouseEnter(i)}
-						onkeydown={() => handleMouseEnter(0)}
 						onmouseleave={handleMouseLeave}
-						onkeyup={handleMouseLeave}
+						onfocus={(event) => handleFocus(event, i)}
+						onblur={handleMouseLeave}
 						data-work-item={i}
 					>
 						{title}
